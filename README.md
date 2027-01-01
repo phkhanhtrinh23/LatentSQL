@@ -7,6 +7,8 @@ SQL operators, base tables and columns, query scope codes, and derived schema co
 Plans are compiled from gold queries, so no teacher model is needed. Since every plan has a probability,
 reinforcement learning with an execution reward trains the plans together with the queries.
 
+![LatentSQL pipeline from a question and database schema through latent planning to SQL generation](figures/pipeline_v6.png)
+
 ## Install
 
 LatentSQL needs Python 3.10 or later, and a GPU to train models of useful size.
