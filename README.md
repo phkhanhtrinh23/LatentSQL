@@ -115,18 +115,22 @@ plan = compile_plan(sql, schema, config.max_steps, scopes=config.scopes, relatio
 
 Supervised training uses the model's settings. Inference restores the saved settings.
 
-The [pilot](reports/ablation.md) requires Spider SFT files, the corresponding SQLite databases
-and the SQLFlow Spider JSON. Use a new output directory for a fresh run.
+The pilot requires Spider SFT files, the corresponding SQLite databases and the SQLFlow Spider JSON.
+Replace the placeholders with your dataset paths and the total number of examples for each split.
+Each total must be a positive multiple of four because the sampler draws four equal groups.
+Use a new output directory for a fresh run.
 
 ```bash
 export SPIDER="<path_to_spider_sft_directory>"
 export FLOW="<path_to_sqlflow_spider_json>"
+export TRAIN_SIZE="<number_of_training_examples>"
+export EVAL_SIZE="<number_of_evaluation_examples>"
 export OUTPUT="outputs/pilot"
 PYTHONPATH=. python experiments/pilot.py
 SUMMARY="$OUTPUT/summary.csv" python experiments/summarize.py
 ```
 
-The [compiler sweep](reports/gold_plans.md) also requires PyArrow. Keep SPIDER set as above.
+The compiler sweep also requires PyArrow. Keep SPIDER set as above.
 Run from the directory containing the SQLFlow, MiniDev and ScienceBenchmark files.
 
 ```bash
@@ -135,6 +139,7 @@ export SPIDER_TABLES="<path_to_spider_tables_json>"
 export SPIDER2="<path_to_spider2_lite_directory>"
 export BEAVER="<path_to_beaver_directory>"
 repo="$PWD"
+mkdir -p "$repo/reports"
 cd "<path_to_benchmark_files>"
 PYTHONPATH="$repo" COVERAGE="$repo/reports/coverage.csv" python "$repo/experiments/coverage.py"
 ```

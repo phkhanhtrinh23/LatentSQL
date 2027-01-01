@@ -13,7 +13,19 @@ from latentsql.training.supervised import Record
 from latentsql.text2sql.prompt import build_prompt
 from latentsql.text2sql.execution import execute, execution_match
 
+def split_size(name):
+    value = os.getenv(name, "")
+    if not value.isdecimal() or int(value) <= 0 or int(value) % 4:
+        raise SystemExit(f"Set {name} to a positive multiple of four.")
+    return int(value)
+
+
+train_size = split_size("TRAIN_SIZE")
+eval_size = split_size("EVAL_SIZE")
 root = Path(os.environ["SPIDER"])
+flow_path = Path(os.environ["FLOW"])
+if not root.is_dir() or not flow_path.is_file():
+    raise SystemExit("Set SPIDER to the Spider SFT directory and FLOW to the SQLFlow Spider JSON file.")
 model_name = os.getenv("MODEL", "Qwen/Qwen2.5-Coder-0.5B-Instruct")
 folder = Path(os.getenv("OUTPUT", "reports/pilot"))
 folder.mkdir(parents=True, exist_ok=True)
@@ -21,7 +33,7 @@ torch.set_num_threads(4)
 torch.manual_seed(0)
 base = LatentSQL.from_pretrained(model_name)
 rng = random.Random(42)
-flow = json.load(open(os.environ["FLOW"]))
+flow = json.loads(flow_path.read_text())
 rng.shuffle(flow)
 
 
@@ -65,8 +77,8 @@ def sample(split, n):
     return rows
 
 
-train = sample("train", 16)
-test = sample("dev", 8)
+train = sample("train", train_size // 4)
+test = sample("dev", eval_size // 4)
 assert not {r[0].database for r in train} & {r[0].database for r in test}
 manifest = {}
 for split, samples in [("train", train), ("test", test)]:
