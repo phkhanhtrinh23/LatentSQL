@@ -37,7 +37,8 @@ def build_records(model: LatentSQL, examples: Iterable[Example], config: Supervi
         if not execute(example.database, example.gold_sql).ok:
             continue
         prompt = build_prompt(example, retrieve_values(example, retrieval))
-        plan = compile_plan(example.gold_sql, prompt.schema, model.config.max_steps)
+        plan = compile_plan(example.gold_sql, prompt.schema, model.config.max_steps,
+                            scopes=model.config.scopes, relations=model.config.relations)
         query = model.backbone.query_ids(example.gold_sql)
         length = len(model.encode(prompt)[0]) + len(plan) + 2 + len(query)
         if plan and length <= config.max_example_tokens:

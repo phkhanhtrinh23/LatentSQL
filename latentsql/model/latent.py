@@ -90,8 +90,10 @@ class LatentSQL:
         stored = torch.load(Path(folder) / _SELECTOR_FILE, map_location="cpu", weights_only=True)
         base = PeftConfig.from_pretrained(str(folder)).base_model_name_or_path
         model, tokenizer = _load_backbone(base, device, dtype)
+        # Checkpoints predating both code families used only base operators.
+        config = {"scopes": False, "relations": False, **stored["config"]}
         latent = cls(PeftModel.from_pretrained(model, str(folder), is_trainable=True), tokenizer,
-                     PlanConfig(**stored["config"]))
+                     PlanConfig(**config))
         latent.selector.load_state_dict(stored["parameters"])
         return latent
 

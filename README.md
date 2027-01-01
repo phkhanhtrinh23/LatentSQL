@@ -3,7 +3,7 @@
 Code for the method of the paper *LatentSQL*: latent query plans for Text2SQL with small language models.
 
 Before it writes a query, the model reasons in a few latent steps instead of written text. Each step selects
-a set of SQL operators, tables and columns, which corresponds to one step in the logical plan of the query.
+SQL operators, base tables and columns, query scope codes, and derived schema codes.
 Plans are compiled from gold queries, so no teacher model is needed. Since every plan has a probability,
 reinforcement learning with an execution reward trains the plans together with the queries.
 
@@ -29,7 +29,7 @@ cp ../VeriEQL/z3py_libs/*.py ../verieql-env/lib/python3.10/site-packages/z3/
 ## Data
 
 The repository contains no data. Download [BIRD](https://bird-bench.github.io/) and
-[Spider](https://yale-lily.github.io/spider) from their websites and unpack them, for example into `data/`.
+[Spider](https://yale-lily.github.io/spider) from their websites. Replace the placeholders below with your own file and directory names.
 The loaders need the question file and the folder with one SQLite database per `db_id`.
 
 ## Use
@@ -39,8 +39,9 @@ Supervised training on gold plans and gold queries:
 ```python
 from latentsql import LatentSQL, build_records, load_bird, load_spider, train_supervised
 
-examples = load_bird("data/bird/train.json", "data/bird/train_databases")
-examples += load_spider("data/spider/train_spider.json", "data/spider/database")
+examples = load_bird("<path_to_bird_train_json>", "<path_to_bird_databases>")
+examples += load_spider("<path_to_spider_train_json>", "<path_to_spider_databases>")
+examples += load_spider("<path_to_spider_train_others_json>", "<path_to_spider_databases>")
 
 model = LatentSQL.from_pretrained("Qwen/Qwen2.5-Coder-1.5B-Instruct")
 records = build_records(model, examples)
@@ -66,7 +67,7 @@ Prediction with one query, or by a vote over 30 samples:
 from latentsql import Example, LatentSQL, predict, predict_by_vote
 
 model = LatentSQL.load("outputs/rl")
-example = Example("Which city has the most museums?", "path/to/database.sqlite")
+example = Example("Which city has the most museums?", "<path_to_sqlite_database>")
 answer = predict(model, example)
 print(answer.sql)
 for step in answer.plan:
@@ -88,14 +89,52 @@ does not list (for example the learning rate of the codes in RL) are the ones of
 | `latentsql/reward/` | atomic operations, edited databases, counterexamples, the reward |
 | `latentsql/training/` | supervised training and reinforcement learning |
 | `latentsql/inference.py` | prediction with one query or by a vote |
-| `tests/` | unit tests with a small database and a tiny random model |
+| `tests/` | offline unit tests |
 
 ## Scope
 
-This is a clean implementation of the method, not of the experiments. It contains no baselines, no
-evaluation scripts and no trained models. It supports SQLite databases and models from `transformers` whose
-tokenizer has a chat template and is a fast tokenizer.
+LatentSQL supports SQLite and Transformers models with a fast tokenizer and a chat template.
+The pilot scripts cover planning ablations. Full benchmark training runs and model weights are outside this release.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Planning ablations
+
+The default plan uses up to eight steps. Both query scope codes (`scopes`) and derived schema
+codes (`relations`) are enabled. Disable either family for an ablation.
+
+```python
+from latentsql import PlanConfig, LatentSQL, compile_plan
+
+config = PlanConfig(scopes=False)  # omit query scope codes
+model = LatentSQL.from_pretrained("Qwen/Qwen2.5-Coder-0.5B-Instruct", config)
+plan = compile_plan(sql, schema, config.max_steps, scopes=config.scopes, relations=config.relations)
+```
+
+Supervised training uses the model's settings. Inference restores the saved settings.
+
+The [pilot](reports/ablation.md) requires Spider SFT files, the corresponding SQLite databases
+and the SQLFlow Spider JSON. Use a new output directory for a fresh run.
+
+```bash
+export SPIDER="<path_to_spider_sft_directory>"
+export FLOW="<path_to_sqlflow_spider_json>"
+export OUTPUT="outputs/pilot"
+PYTHONPATH=. python experiments/pilot.py
+SUMMARY="$OUTPUT/summary.csv" python experiments/summarize.py
+```
+
+The [compiler sweep](reports/gold_plans.md) also requires PyArrow. Keep SPIDER set as above.
+Run from the directory containing the SQLFlow, MiniDev and ScienceBenchmark files.
+
+```bash
+export BIRD="<path_to_bird_directory>"
+export SPIDER_TABLES="<path_to_spider_tables_json>"
+export SPIDER2="<path_to_spider2_lite_directory>"
+export BEAVER="<path_to_beaver_directory>"
+repo="$PWD"
+cd "<path_to_benchmark_files>"
+PYTHONPATH="$repo" COVERAGE="$repo/reports/coverage.csv" python "$repo/experiments/coverage.py"
+```

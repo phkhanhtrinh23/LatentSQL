@@ -13,6 +13,8 @@ from latentsql.reward.instances import build_instances, violated_keys
 from latentsql.text2sql.execution import execute
 from latentsql.text2sql.schema import load_schema
 
+pytest_plugins = ["tests.fixtures"]
+
 
 def test_atomic_reward_ignores_aliases_and_counts_overlap(example):
     renamed = example.gold_sql.replace("T1", "m").replace("T2", "c")

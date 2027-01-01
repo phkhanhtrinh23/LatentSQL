@@ -14,6 +14,7 @@ from torch import nn
 from torch.nn.functional import normalize
 
 from ..config import PlanConfig
+from ..plan.bindings import vocabulary
 from ..plan import OPERATORS, Step
 from ..text2sql.schema import Schema
 from .backbone import Backbone
@@ -26,17 +27,18 @@ class Codebook:
     items: tuple[str, ...]
     keys: torch.Tensor
     values: torch.Tensor
+    operators: tuple[str, ...] = OPERATORS
 
     def mask(self, step: Step) -> torch.Tensor:
         chosen = torch.zeros(len(self.keys), dtype=torch.bool, device=self.keys.device)
-        chosen[[OPERATORS.index(o) for o in step.operators]] = True
-        chosen[[len(OPERATORS) + self.items.index(i) for i in step.items]] = True
+        chosen[[self.operators.index(o) for o in step.operators]] = True
+        chosen[[len(self.operators) + self.items.index(i) for i in step.items]] = True
         return chosen
 
     def step(self, chosen: torch.Tensor) -> Step:
         indices = chosen.nonzero().flatten().tolist()
-        n = len(OPERATORS)
-        return Step(tuple(OPERATORS[i] for i in indices if i < n), tuple(self.items[i - n] for i in indices if i >= n))
+        n = len(self.operators)
+        return Step(tuple(self.operators[i] for i in indices if i < n), tuple(self.items[i - n] for i in indices if i >= n))
 
     def mean_value(self, chosen: torch.Tensor) -> torch.Tensor:
         """a_t: the next input is the mean value of the chosen codes."""
@@ -51,18 +53,19 @@ class CodeSelector(nn.Module):
         super().__init__()
         self._backbone = backbone
         self.config = config
+        self.operators = vocabulary(config.scopes, config.relations)
         d = backbone.width
         self.state_projection = nn.Parameter(torch.zeros(d, d))
         self.key_projection = nn.Parameter(torch.zeros(d, d))
         self.value_projection = nn.Parameter(torch.zeros(d, d))
-        self.operator_offsets = nn.Parameter(torch.zeros(len(OPERATORS), d))
+        self.operator_offsets = nn.Parameter(torch.zeros(len(self.operators), d))
         self.stop_offset = nn.Parameter(torch.zeros(d))
         self.log_scale = nn.Parameter(torch.tensor(math.log(config.initial_scale)))
         self.bias = nn.Parameter(torch.tensor(float(config.initial_bias)))
         #: embeddings of the two special tokens that open the plan and the query
         self.plan_token = nn.Parameter(backbone.name_embedding("plan").cpu().clone())
         self.query_token = nn.Parameter(backbone.name_embedding("SQL").cpu().clone())
-        self.register_buffer("operator_names", torch.stack([backbone.name_embedding(" " + o) for o in OPERATORS]).cpu(),
+        self.register_buffer("operator_names", torch.stack([backbone.name_embedding(" " + o) for o in self.operators]).cpu(),
                              persistent=False)
         self.register_buffer("stop_name", backbone.name_embedding(" STOP").cpu(), persistent=False)
         self._item_names: dict[Schema, torch.Tensor] = {}
@@ -74,7 +77,7 @@ class CodeSelector(nn.Module):
         operators = self.operator_names + self.operator_offsets
         keys = torch.cat([operators, names + context @ self.key_projection])
         values = torch.cat([operators, names + context @ self.value_projection])
-        return Codebook(tuple(schema.items), normalize(keys, dim=-1), values)
+        return Codebook(tuple(schema.items), normalize(keys, dim=-1), values, self.operators)
 
     def scores(self, state: torch.Tensor, codebook: Codebook) -> tuple[torch.Tensor, torch.Tensor]:
         """Scores of the stop decision and of all codes, for one latent state."""

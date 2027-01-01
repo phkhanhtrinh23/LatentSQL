@@ -11,6 +11,8 @@ from latentsql.text2sql.schema import load_schema
 from latentsql.text2sql.syntax import parse_query
 from latentsql.text2sql.values import retrieve_values
 
+pytest_plugins = ["tests.fixtures"]
+
 
 def test_schema_items(database):
     assert load_schema(database).items[:5] == ["city", "city.city_id", "city.name", "city.population", "museum"]

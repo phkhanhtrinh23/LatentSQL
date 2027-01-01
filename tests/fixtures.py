@@ -1,4 +1,4 @@
-"""A small museum database, and a tiny model with random weights. Nothing is downloaded."""
+"""Offline unit fixtures for SQLite and model tests."""
 import sqlite3
 
 import pytest

@@ -10,3 +10,21 @@ __pycache__/
 build/
 dist/
 .DS_Store
+
+# Local training artifacts
+logs/
+checkpoints/
+checkpoint/
+checkpoint-*/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+pytorch_model*.bin
+wandb/
+runs/
+events.out.tfevents.*
+*.log
+*.py[cod]
+.ruff_cache/
+/reports/

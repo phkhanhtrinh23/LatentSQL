@@ -6,6 +6,8 @@ from latentsql import Example, LatentSQL, LoraSettings, Step, compile_plan, pred
 from latentsql.text2sql.prompt import build_prompt
 from latentsql.text2sql.schema import load_schema
 
+pytest_plugins = ["tests.fixtures"]
+
 
 @pytest.fixture
 def batch(example, database):
@@ -101,3 +103,24 @@ def test_predict(model, example, monkeypatch):
     generate = model.generate
     monkeypatch.setattr(model, "generate", lambda context: generate(context, max_query_tokens=4))
     assert predict(model, example).plan
+
+
+@pytest.mark.parametrize("scopes", [True, False])
+@pytest.mark.parametrize("relations", [True, False])
+@pytest.mark.parametrize("budget", [8, 16])
+def test_ablation_masks(model, database, scopes, relations, budget):
+    from latentsql import PlanConfig, build_records
+
+    config = PlanConfig(max_steps=budget, scopes=scopes, relations=relations)
+    latent = LatentSQL(model.model, model.backbone.tokenizer, config)
+    sql = ("WITH totals AS (SELECT city_id, SUM(visitors) AS n FROM museum GROUP BY city_id) "
+           "SELECT city_id FROM totals WHERE n > (SELECT AVG(n) FROM totals) ORDER BY n")
+    record, = build_records(latent, [Example("Which cities?", database, sql)])
+    assert len(record.plan) == min(9, budget)
+    book, = latent.read([record.prompt]).codebooks
+    assert ("Q0" in book.operators) == scopes
+    assert ("COL_0" in book.operators) == relations
+    for step in record.plan:
+        decoded = book.step(book.mask(step))
+        assert set(decoded.operators) == set(step.operators)
+        assert set(decoded.items) == set(step.items)

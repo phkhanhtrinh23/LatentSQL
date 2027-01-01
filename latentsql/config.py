@@ -18,6 +18,8 @@ class PlanConfig:
     #: initial scale gamma and bias b of the scores
     initial_scale: float = 10.0
     initial_bias: float = -5.0
+    scopes: bool = True
+    relations: bool = True
 
 
 @dataclass(frozen=True)

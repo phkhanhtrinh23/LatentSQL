@@ -6,6 +6,8 @@ from latentsql.model.latent import LogProbs
 from latentsql.training.rl import clipped_loss
 from latentsql.training.supervised import supervised_loss
 
+pytest_plugins = ["tests.fixtures"]
+
 
 @pytest.fixture
 def records(model, example, database):
@@ -28,7 +30,7 @@ def test_supervised_loss_is_the_sum_over_records(model, records):
 def test_supervised_training_learns_plan_and_query(model, database):
     records = build_records(model, [Example("All cities?", database, "SELECT name FROM city"),
                                     Example("How many?", database, "SELECT COUNT(*) FROM museum")])
-    config = SupervisedConfig(epochs=60, learning_rate=1e-2, late_learning_rate=3e-3, head_learning_rate=1e-2,
+    config = SupervisedConfig(epochs=150, learning_rate=1e-2, late_learning_rate=3e-3, head_learning_rate=1e-2,
                               batch_size=2)
     losses = train_supervised(model, records, config)
     assert losses[-1] < 0.1 * losses[0]
